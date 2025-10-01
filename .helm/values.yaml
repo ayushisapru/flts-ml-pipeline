@@ -1,0 +1,382 @@
+# Default values for flts.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+replicaCount: 1
+
+image:
+  repository: nginx
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: chart-example.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+
+resources: {}
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+
+volumes: []
+volumeMounts: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+persistence:
+  enabled: true
+
+global:
+  storageClass: "standard"
+  pullPolicy: IfNotPresent
+
+# ---------------- KAFKA ----------------
+kafka:
+  image:
+    repository: apache/kafka
+    tag: "3.9.1"
+  service:
+    port: 9092
+    controllerPort: 9093
+  config:
+    nodeId: 1
+    replicationFactor: 1
+    groupInitialRebalanceDelayMs: 0
+
+# ---------------- FASTAPI ----------------
+fastapi:
+  enabled: true
+  image:
+    repository: fastapi-app
+    tag: "latest"
+  service:
+    port: 8000
+  env:
+    minioFile: ".env.minio"
+
+# ---------------- MINIO ----------------
+minio:
+  image:
+    repository: minio/minio
+    tag: "latest"
+  service:
+    apiPort: 9000
+    consolePort: 9001
+  auth:
+    accessKey: "minioadmin"
+    secretKey: "minioadmin"
+  env:
+    defaultBucket: "dataset"
+  storage:
+    size: "10Gi"
+
+# ---------------- MLFLOW ----------------
+mlflow:
+  enabled: true
+  image:
+    repository: mlflow
+    tag: "latest"
+  service:
+    port: 5000
+  postgres:
+    image:
+      repository: postgres
+      tag: "13"
+    service:
+      port: 5432
+    auth:
+      user: "mlflow"
+      password: "mlflow"
+      database: "mlflow"
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+    storage:
+      size: "5Gi"
+
+# ---------------- DRUID ----------------
+druid:
+  common:
+    extensions:
+      loadList:
+        - druid-s3-extensions
+        - druid-hdfs-storage
+        - druid-kafka-indexing-service
+        - mysql-metadata-storage
+        - postgresql-metadata-storage
+  enabled: true
+  image:
+    repository: apache/druid
+    tag: "34.0.0"
+  postgres:
+    image:
+      repository: postgres
+      tag: "latest"
+    auth:
+      user: "druid"
+      password: "FoolishPassword"
+      database: "druid"
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+    storage:
+      size: "5Gi"
+  zookeeper:
+    image:
+      repository: zookeeper
+      tag: "3.5.10"
+  services:
+    coordinator:
+      port: 8081
+    broker:
+      port: 8082
+    historical:
+      enabled: true
+      replicas: 1
+      port: 8083
+      resources:
+        requests:
+          memory: "512Mi"
+          cpu: "250m"
+        limits:
+          memory: "1Gi"
+          cpu: "500m"
+      nodeConfig:
+        druid_processing_buffer_sizeBytes: 64Mi
+        druid_processing_numMergeBuffers: 1
+        druid_processing_numThreads: 1
+    middlemanager:
+      port: 8091
+      peonPorts: "8100-8105"
+    router:
+      port: 8888
+  storage:
+    shared: "20Gi"
+    coordinator: "2Gi"
+    broker: "2Gi"
+    historical: "10Gi"
+    middlemanager: "5Gi"
+    router: "1Gi"
+
+# ---------------- SUPERSET ----------------
+superset:
+  enabled: true
+  image:
+    repository: apache/superset
+    tag: "v5.0.0-dev"
+  service:
+    port: 8088
+  auth:
+    secretKey: "superduperset"
+    adminUsername: "admin"
+    adminPassword: "admin"
+    adminEmail: "admin@superset.com"
+  postgres:
+    image:
+      repository: postgres
+      tag: "13"
+    service:
+      port: 5432
+    auth:
+      user: "superset"
+      password: "superset"
+      database: "superset"
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "250m"
+      limits:
+        memory: "1Gi"
+        cpu: "500m"
+    storage:
+      size: "2Gi"
+  storage:
+    size: "2Gi"
+
+# ---------------- Pipeline ----------------
+eda:
+  image:
+    repository: eda
+    tag: "latest"
+  service:
+    port: 8010
+
+preprocess:
+  image:
+    repository: preprocess
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    port: 8020
+  job:
+    parallelism: 1
+    restartPolicy: OnFailure
+  scaler: MinMaxScaler
+  kafka:
+    topics:
+      training: "training-data"
+      inference: "inference-data"
+
+# Training Job
+train:
+  enabled: false
+  image:
+    repository: train
+    tag: latest
+  service:
+    port: 8021
+  job:
+    parallelism: 1
+    restartPolicy: OnFailure
+  kafka:
+    consumerTopic: "training-data"
+    consumerGroupId: "train"
+    producerTopic: "model-training"
+  env:
+    consumerGroupId: "train"
+    consumerTopic: "training-data"
+    producerTopic: "model-training"
+    kafkaBootstrapServers: "kafka:9092"
+    gatewayUrl: "http://fastapi-app:8000"
+    awsAccessKeyId: minioadmin
+    awsSecretAccessKey: minioadmin
+    mlflowS3EndpointUrl: "http://minio:9000"
+    mlflowTrackingUri: "http://mlflow:5000"
+  resources:
+    requests:
+      memory:
+      cpu: "6000m"
+    limits:
+      memory:
+      cpu: "8000m"
+
+  model:
+    type: "LSTM"
+    trainTestSplit: 0.8
+    inputSeqLen: 10
+    outputSeqLen: 1
+    batchSize: 32
+    learningRate: 0.001
+    numEpochs: 100
+    earlyStopping: true
+    patience: 30
+
+    LSTM:
+      hiddenSize: 128
+      numLayers: 4
+
+    GRU:
+      hiddenSize: 128
+      numLayers: 4
+
+    TETS:
+      modelDim: 128
+      numHeads: 8
+      feedforewardDim: 512
+      dropout: 0.1
+
+    TCN:
+      layerArchitecture: [32, 64, 128, 256]
+      kernelSize: 2
+      dropout: 0.1
+
+# Non-ML Job
+nonml:
+  enabled: true
+  image:
+    repository: nonml
+    tag: "latest"
+  service:
+    port: 8022
+  kafka:
+    consumerTopic: "training-data"
+    consumerGroupId: "nonml"
+    producerTopic: "model-training"
+  model:
+    type: "AUTOMFLES"
+    downsampling: 0
+    seasonLength: 720
+  resources:
+    requests:
+      memory:
+      cpu: "6000m"
+    limits:
+      memory:
+      cpu: "8000m"
+
+# Inference Service
+inference:
+  image:
+    repository: inference
+    tag: "latest"
+  service:
+    port: 8023
+  kafka:
+    consumerTopics:
+      - "inference-data"
+      - "model-training"
+    consumerGroupId: "batch-forecasting"
+    producerTopic: "performance-eval"
+  config:
+    sampleIdx: 0
+    inferenceLength: 4070
+
+benchmark:
+  image:
+    repository: benchmark
+    tag: latest
+
+
+buckets:
+  models: models-bucket
+  processed: processed-bucket
+  benchmark: benchmark-results

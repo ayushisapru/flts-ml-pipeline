@@ -1,0 +1,13 @@
+superset:
+  extraInitContainers: []
+  extraContainers: []
+  extraVolumes: []
+  extraVolumeMounts: []
+
+  # Override Superset startup to include pydruid install
+  command:
+    - sh
+    - -c
+    - >
+      pip install --no-cache-dir pydruid &&
+      /usr/bin/run-server.sh

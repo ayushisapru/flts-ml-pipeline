@@ -1,0 +1,17 @@
+[
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/env/-",
+    "value": { "name": "druid.s3.accessKey", "value": "minioadmin" }
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/env/-",
+    "value": { "name": "druid.s3.secretKey", "value": "minioadmin" }
+  },
+  {
+    "op": "add",
+    "path": "/spec/template/spec/containers/0/env/-",
+    "value": { "name": "druid.s3.endpoint.url", "value": "http://minio:9000" }
+  }
+]
