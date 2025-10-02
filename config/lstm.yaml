@@ -1,0 +1,4 @@
+# Overrides for LSTM model
+inherit: base
+lags: 30
+scaler: standard

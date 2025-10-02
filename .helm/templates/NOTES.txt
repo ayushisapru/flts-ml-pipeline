@@ -8,31 +8,12 @@
 {{- end }}
 {{- else }}
 
-Druid Services:
-{{- if .Values.druid.enabled }}
-  Druid Router (Web Console):
-  kubectl port-forward svc/druid-router {{ .Values.druid.services.router.port }}:{{ .Values.druid.services.router.port }}
-  Access at: http://127.0.0.1:{{ .Values.druid.services.router.port }}
-{{- end }}
-
-{{- if .Values.druid.enabled }}
-  Druid Coordinator:
-  kubectl port-forward svc/druid-coordinator {{ .Values.druid.services.coordinator.port }}:{{ .Values.druid.services.coordinator.port }}
-  Access at: http://127.0.0.1:{{ .Values.druid.services.coordinator.port }}
-{{- end }}
 
 ML Platform Services:
 {{- if .Values.mlflow.enabled }}
   MLflow:
   kubectl port-forward svc/mlflow {{ .Values.mlflow.service.port }}:{{ .Values.mlflow.service.port }}
   Access at: http://127.0.0.1:{{ .Values.mlflow.service.port }}
-{{- end }}
-
-{{- if .Values.superset.enabled }}
-  Apache Superset:
-  kubectl port-forward svc/superset {{ .Values.superset.service.port }}:{{ .Values.superset.service.port }}
-  Access at: http://127.0.0.1:{{ .Values.superset.service.port }}
-  Default login: admin / admin
 {{- end }}
 
 {{- if .Values.minio.enabled }}

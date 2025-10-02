@@ -3,11 +3,16 @@ from data_utils import *
 import io
 import pickle
 import traceback
-from druid_utils import DruidIngester
 from client_utils import get_file, post_file
 from kafka_utils import create_producer, produce_message, publish_error
 import pyarrow as pa  # type: ignore
 import pyarrow.parquet as pq  # type: ignore
+
+from utils.config_loader import load_config
+
+cfg = load_config("config/base.yaml")
+print("Preprocessing with config:", cfg)
+
 
 FASTAPI_URL = "http://fastapi-app:8000"
 IDENTIFIER = "PobleSec"

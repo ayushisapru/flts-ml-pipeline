@@ -1,0 +1,5 @@
+# Shared defaults for preprocessing/training
+scaler: standard        # standard | minmax | none
+lags: 7                 # number of lag features
+outlier: drop           # drop | clip | none
+train_test_split: 0.8   # % of data used for training

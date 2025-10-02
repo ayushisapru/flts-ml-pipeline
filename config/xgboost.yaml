@@ -1,0 +1,4 @@
+# Overrides for XGBoost model
+inherit: base
+scaler: minmax
+lags: 14

@@ -1,12 +1,12 @@
-# docker-compose.yaml
+version: "3.9"
 
 services:
   kafka:
     image: apache/kafka:3.9.1
     container_name: kafka
     ports:
-      - "9092:9092" # For communication between containers on the same network
-      - "9093:9093" # For communication from the host machine
+      - "9092:9092"
+      - "9093:9093"
     environment:
       KAFKA_PROCESS_ROLES: "broker, controller"
       KAFKA_NODE_ID: 1
@@ -25,7 +25,6 @@ services:
     networks:
       - app-network
 
-  # FastAPI Application Service
   fastapi-app:
     build:
       context: ./minio
@@ -34,7 +33,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./app:/code  # Mount the app directory for live-reloading during development
+      - ./app:/code
     env_file:
       - .env.minio
     depends_on:
@@ -42,7 +41,6 @@ services:
     networks:
       - app-network
 
-  # MinIO Service
   minio:
     image: minio/minio:latest
     container_name: minio
@@ -50,14 +48,13 @@ services:
       - "9000:9000"
       - "9001:9001"
     volumes:
-      - minio_data:/data # Persist data using a Docker volume
+      - minio_data:/data
     env_file:
       - .env.minio
     command: server /data --console-address ":9001"
     networks:
       - app-network
   
-  # 🔄 Postgres for MLflow Metadata
   postgres:
     image: postgres:13
     environment:
@@ -74,7 +71,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # MLflow Server
   mlflow:
     build: ./mlflow
     ports:
@@ -86,9 +82,9 @@ services:
       - AWS_SECRET_ACCESS_KEY=minioadmin
     depends_on:
       postgres:
-        condition: service_healthy # Waits for the healthcheck to pass
+        condition: service_healthy
       minio:
-        condition: service_started # MinIO starts fast, so 'started' is often enough
+        condition: service_started
     networks:
       - app-network
     command: >
@@ -103,7 +99,6 @@ services:
       --port 5000
       "
 
-  # EDA Service
   eda:
     build: ./eda_container
     ports:
@@ -115,8 +110,6 @@ services:
     networks:
       - app-network
 
-
-  # Preprocessing Service (Producer)
   preprocess:
     build: ./preprocess_container
     ports:
@@ -126,9 +119,7 @@ services:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - PRODUCER_TOPIC_0=training-data
       - PRODUCER_TOPIC_1=inference-data
-
-      - SCALER=MinMaxScaler # MinMaxScaler | StandardScaler | RobustScaler | MaxAbsScaler
-      # - ADD_VAL=1e-9 # Small value to add (use with MinMaxScaler) if a model can't handle values <=0
+      - SCALER=MinMaxScaler
     depends_on:
       fastapi-app:
         condition: service_started
@@ -137,79 +128,105 @@ services:
     networks:
       - common
       - app-network
-    
-  # Training Container (consumer/producer)
-  train:
+
+  # 🔄 Multiple training containers
+  train-lstm:
     build: ./train_container
-    ports:
-      - "8021:8021"
-    depends_on:
-      mlflow:
-        condition: service_started
-      kafka:
-        condition: service_healthy
+    container_name: train-lstm
     environment:
       - GATEWAY_URL=http://fastapi-app:8000
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
       - CONSUMER_TOPIC=training-data
-      - CONSUMER_GROUP_ID=train
+      - CONSUMER_GROUP_ID=train-lstm
       - PRODUCER_TOPIC=model-training
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - MLFLOW_S3_ENDPOINT_URL=http://minio:9000
       - AWS_ACCESS_KEY_ID=minioadmin
       - AWS_SECRET_ACCESS_KEY=minioadmin
-
-      - MODEL_TYPE=GRU # LSTM | GRU | TCN | TETS
+      - MODEL_TYPE=LSTM
       - TRAIN_TEST_SPLIT=0.8
       - INPUT_SEQ_LEN=10
       - OUTPUT_SEQ_LEN=1
-      
       - HIDDEN_SIZE=128
       - NUM_LAYERS=3
-      - MODEL_DIM=128
-      - NUM_HEADS=8
-      - FEEDFORWARD_DIM=512
-      - DROPOUT=0.2
-      - LAYER_ARCHITECTURE=[32, 64, 128, 256]
-      - KERNEL_SIZE=2
-
       - BATCH_SIZE=32
       - EPOCHS=50
       - EARLY_STOPPING=True
       - PATIENCE=30
       - LEARNING_RATE=1e-4
-
+    depends_on:
+      mlflow:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     networks:
       - app-network
 
-  # nonml:
-  #   build: ./nonML_container
-  #   ports:
-  #     - "8022:8022"
-  #   depends_on:
-  #     kafka:
-  #       condition: service_healthy
-  #   environment:
-  #     - GATEWAY_URL=http://fastapi-app:8000
-  #     - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-  #     - MLFLOW_TRACKING_URI=http://mlflow:5000
-  #     - MLFLOW_S3_ENDPOINT_URL=http://minio:9000
-  #     - AWS_ACCESS_KEY_ID=minioadmin
-  #     - AWS_SECRET_ACCESS_KEY=minioadmin
-  #     - CONSUMER_TOPIC=training-data
-  #     - CONSUMER_GROUP_ID=nonml
-  #     - PRODUCER_TOPIC=model-training
+  train-gru:
+    build: ./train_container
+    container_name: train-gru
+    environment:
+      - GATEWAY_URL=http://fastapi-app:8000
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CONSUMER_TOPIC=training-data
+      - CONSUMER_GROUP_ID=train-gru
+      - PRODUCER_TOPIC=model-training
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_S3_ENDPOINT_URL=http://minio:9000
+      - AWS_ACCESS_KEY_ID=minioadmin
+      - AWS_SECRET_ACCESS_KEY=minioadmin
+      - MODEL_TYPE=GRU
+      - TRAIN_TEST_SPLIT=0.8
+      - INPUT_SEQ_LEN=10
+      - OUTPUT_SEQ_LEN=1
+      - HIDDEN_SIZE=128
+      - NUM_LAYERS=3
+      - BATCH_SIZE=32
+      - EPOCHS=50
+      - EARLY_STOPPING=True
+      - PATIENCE=30
+      - LEARNING_RATE=1e-4
+    depends_on:
+      mlflow:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    networks:
+      - app-network
 
-  #     - MODEL_TYPE=AUTOARIMA # (str) Options: PROPHET, AUTOARIMA, AUTOETS, AUTOTHETA, AUTOMFLES, AUTOTBATS
-  #     - DOWNSAMPLING=0 # (str) 0 for original periodicity
-  #     - SEASON_LENGTH=30 # (int) Recommend smallest relevant seasonality
+  train-tcn:
+    build: ./train_container
+    container_name: train-tcn
+    environment:
+      - GATEWAY_URL=http://fastapi-app:8000
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - CONSUMER_TOPIC=training-data
+      - CONSUMER_GROUP_ID=train-tcn
+      - PRODUCER_TOPIC=model-training
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_S3_ENDPOINT_URL=http://minio:9000
+      - AWS_ACCESS_KEY_ID=minioadmin
+      - AWS_SECRET_ACCESS_KEY=minioadmin
+      - MODEL_TYPE=TCN
+      - TRAIN_TEST_SPLIT=0.8
+      - INPUT_SEQ_LEN=10
+      - OUTPUT_SEQ_LEN=1
+      - LAYER_ARCHITECTURE=[32,64,128,256]
+      - KERNEL_SIZE=2
+      - DROPOUT=0.2
+      - BATCH_SIZE=32
+      - EPOCHS=50
+      - EARLY_STOPPING=True
+      - PATIENCE=30
+      - LEARNING_RATE=1e-4
+    depends_on:
+      mlflow:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+    networks:
+      - app-network
 
-  #     # - TRIMS=["down"]
-
-  #   networks:
-  #     - app-network
-
-  # Inference Container (consumer/producer)
   inference:
     build: ./inference_container
     ports:
@@ -221,7 +238,7 @@ services:
       - GATEWAY_URL=http://fastapi-app:8000
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - MLFLOW_S3_ENDPOINT_URL=http://minio:9000
-      - TQDM_DISABLE=1 # Disable tqdm progress bars in the logs
+      - TQDM_DISABLE=1
       - AWS_ACCESS_KEY_ID=minioadmin
       - AWS_SECRET_ACCESS_KEY=minioadmin
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
@@ -229,15 +246,12 @@ services:
       - CONSUMER_TOPIC_1=model-training
       - CONSUMER_GROUP_ID=batch-forecasting
       - PRODUCER_TOPIC=performance-eval
-
-      - SAMPLE_IDX=0 # (int) Index of evaluation set from which to begin inference
-      - INFERENCE_LENGTH=4070 # (int) Length of the inference sequence
+      - SAMPLE_IDX=0
+      - INFERENCE_LENGTH=4070
     networks:
       - common
       - app-network
 
-
-  
   benchmark:
     build:
       context: ./benchmark
@@ -253,8 +267,6 @@ services:
     depends_on:
       - minio
 
-
-# Define the network
 networks:
   common:
     external: true
@@ -263,4 +275,3 @@ networks:
 
 volumes:
   minio_data:
-
