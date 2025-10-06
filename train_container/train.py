@@ -262,8 +262,22 @@ def train(model: torch.nn.Module,
         train_loss = total_train_loss / len(train_loader.dataset)
 
         # Evaluation Phase
-        test_loss, test_mse, test_rmse, _, _, _ = test(model, test_loader, loss_fn, device, ss=scheduled_sampling)
+        # Evaluation Phase
+        test_loss, test_mse, test_rmse, test_mae, _, _ = test(model, test_loader, loss_fn, device, ss=scheduled_sampling)
         train_loss_eval, train_mse, train_rmse, train_mae, train_r2, train_nrmse = test(model, train_loader, loss_fn, device, ss=scheduled_sampling)
+
+        # Logging
+        mlflow.log_metrics(
+            {
+                "train_loss": train_loss_eval,
+                "test_loss": test_loss,
+                "train_mse": train_mse,
+                "test_mse": test_mse,
+                "test_mae": test_mae,  
+            },
+            step=epoch + 1,
+        )
+
 
         # Logging
         if (epoch + 1) % log_per == 0:

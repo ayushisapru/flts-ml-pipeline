@@ -8,7 +8,12 @@ WORKDIR /app
 COPY benchmark.py .
 
 # Install dependencies
-RUN pip install --no-cache-dir boto3 pandas scikit-learn joblib
+RUN pip install --no-cache-dir boto3 pandas scikit-learn joblib mlflow==3.3.1
 
 # Run the benchmark script
 CMD ["python", "benchmark.py"]
+
+
+
+
+
